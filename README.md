@@ -46,4 +46,4 @@ We use <a href="https://open-meteo.com/">Open-Meteo</a> to display the weather.
 
 
 By the way, you can see the creator's schedule for the current source code lol
-<p align="right">(<a href="#top">トップへ</a>)</p>
+<p align="right">(<a href="#top">top</a>)</p>
