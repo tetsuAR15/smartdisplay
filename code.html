@@ -1,441 +1,680 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Display</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        :root {
-            --bg-color: #f5f5f5;
-            --text-color: #333333;
-            --primary-color: #ff9900;
-            --secondary-color: #146eb4;
-            --card-bg: #ffffff;
-        }
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Smart Display</title>
+<script id="hatch-space-target">
+  (() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const root = document.documentElement;
+    const target = params.get("hatch_target");
+    if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+    const widget = params.get("hatch_view") === "widget";
+    root.dataset.hatchView = widget ? "widget" : "app";
+    if (widget) {
+      root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+      root.dataset.hatchInstance = params.get("hatch_instance") || "";
+      const sizes = ["small", "medium", "large", "watch", "watch_round"];
+      root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+      const style = document.createElement("style");
+      style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+      document.head.prepend(style);
+    }
+  })();
+</script>
+<style>
+  :root{
+    --bg:#f2f4f7; --card:#ffffff; --ink:#22262b; --sub:#68727e;
+    --orange:#ff9900; --orange-deep:#b85e00; --blue:#146eb4; --blue-soft:#e8f1f9;
+    --line:#e3e8ee; --chip:#eef2f6; --shadow:0 6px 22px rgba(20,40,70,.08);
+    --cal-scale:1.55;
+    color-scheme:light;
+  }
+  html[data-theme="dark"]{
+    --bg:#16181c; --card:#22252b; --ink:#f4f6f8; --sub:#a7b0bb; --orange-deep:#ffb340;
+    --blue-soft:#1d2c3c; --line:#32363f; --chip:#2b2f37;
+    --shadow:0 6px 22px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    transition:background .3s,color .3s;
+  }
+  button,input{font:inherit;color:inherit}
+  button{min-height:2.25rem;cursor:pointer}
+  .app{max-width:1500px;margin:0 auto;padding:18px;display:grid;gap:16px}
 
-        .dark-mode {
-            --bg-color: #222222;
-            --text-color: #f5f5f5;
-            --primary-color: #ff9900;
-            --secondary-color: #146eb4;
-            --card-bg: #333333;
-        }
+  /* ---------- header: clock + weather ---------- */
+  .head{display:grid;grid-template-columns:1fr 548px;gap:16px;align-items:stretch}
+  .clockbox{position:relative;padding:6px 4px 0 10px;display:flex;flex-direction:column;justify-content:center}
+  .greeting{font-size:1.15rem;font-weight:700;color:var(--blue)}
+  html[data-theme="dark"] .greeting{color:#7db8e6}
+  .clock{font-size:clamp(6rem,13.5vw,10.2rem);line-height:1.02;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .clock .sec{font-size:.32em;font-weight:700;color:var(--orange-deep);margin-left:.12em;letter-spacing:0}
+  .dateline{font-size:clamp(1.25rem,2.2vw,1.7rem);font-weight:700;color:var(--sub)}
+  .dateline .dow{color:var(--orange-deep)}
+  .controls{position:absolute;top:2px;right:2px;display:flex;gap:8px}
+  .iconbtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);
+    display:grid;place-items:center;color:var(--sub);box-shadow:var(--shadow)}
+  .iconbtn svg{width:21px;height:21px}
+  .iconbtn[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+  .iconbtn:active{transform:scale(.96)}
 
-        body {
-            font-family: 'Amazon Ember', Arial, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            transition: all 0.3s ease;
-        }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
+  .weather{padding:16px 20px 14px;display:flex;flex-direction:column}
+  .w-now{display:flex;align-items:center;gap:16px}
+  .w-icon{width:92px;height:92px;flex:none}
+  .w-icon svg{width:100%;height:100%}
+  .w-temp{font-size:4.4rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .w-temp small{font-size:1.8rem;font-weight:700;color:var(--sub)}
+  .w-desc{font-size:1.35rem;font-weight:700}
+  .w-place{color:var(--sub);font-weight:700}
+  .w-place b{color:var(--ink)}
+  .w-meta{margin-left:auto;display:grid;gap:6px;justify-items:end}
+  .meta-chip{background:var(--chip);border-radius:999px;padding:4px 12px;font-size:.92rem;font-weight:700;color:var(--sub);white-space:nowrap}
+  .meta-chip b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+  .day{text-align:center;border-radius:12px;padding:6px 2px 7px}
+  .day.today{background:var(--blue-soft)}
+  .day .dow{font-size:.85rem;font-weight:800;color:var(--sub)}
+  .day.today .dow{color:var(--blue)}
+  html[data-theme="dark"] .day.today .dow{color:#7db8e6}
+  .day .ic{width:34px;height:34px;margin:2px auto}
+  .day .ic svg{width:100%;height:100%}
+  .day .temps{font-size:.86rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .day .temps .lo{color:var(--sub)}
+  .day .pop{font-size:.74rem;font-weight:700;color:var(--blue);min-height:1em}
+  html[data-theme="dark"] .day .pop{color:#7db8e6}
+  .w-note{font-size:.78rem;color:var(--sub);margin-top:8px;display:flex;justify-content:space-between;gap:10px}
+  .w-note button{border:0;background:none;color:var(--blue);font-weight:800;padding:2px 6px;min-height:32px}
+  html[data-theme="dark"] .w-note button{color:#7db8e6}
 
-        .card {
-            background-color: var(--card-bg);
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            padding: 20px;
-            margin: 10px;
-            transition: all 0.3s ease;
-        }
+  /* ---------- main: calendar + side ---------- */
+  .main{display:grid;grid-template-columns:1.58fr 1fr;gap:16px;min-height:0}
+  .calendar{overflow:hidden;display:flex;flex-direction:column}
+  .cal-head{background:linear-gradient(90deg,var(--orange),#ffb340);color:#fff;
+    padding:14px 22px;display:flex;align-items:center;gap:14px}
+  .cal-head .bell{width:46px;height:46px;flex:none;background:rgba(255,255,255,.22);border-radius:14px;display:grid;place-items:center}
+  .cal-head .bell svg{width:27px;height:27px}
+  .cal-head h1{margin:0;font-size:1.9rem;line-height:1.15;letter-spacing:.01em;white-space:nowrap}
+  .cal-head .sub{font-size:.98rem;font-weight:700;opacity:.92;white-space:nowrap}
+  .cal-head .today-badge{margin-left:auto;background:#fff;color:var(--orange-deep);
+    font-weight:800;font-size:1.15rem;border-radius:999px;padding:7px 18px;white-space:nowrap}
+  .cal-body{position:relative;flex:1;min-height:430px;background:#fff;overflow:hidden}
+  .cal-body iframe{position:absolute;top:0;left:0;border:0;
+    width:calc(100% / var(--cal-scale));height:calc(100% / var(--cal-scale));
+    transform:scale(var(--cal-scale));transform-origin:0 0}
+  html[data-theme="dark"] .cal-body{background:#1b1e24}
+  html[data-theme="dark"] .cal-body iframe{filter:invert(.92) hue-rotate(180deg) saturate(.65)}
 
-        .time-display {
-            font-size: 4rem;
-            font-weight: bold;
-            margin-bottom: 10px;
-        }
+  .side{display:grid;grid-template-rows:auto 1fr;gap:16px;min-height:0}
+  .timer{padding:16px 20px 18px}
+  .panel-title{margin:0 0 4px;font-size:1.15rem;font-weight:800;display:flex;align-items:center;gap:9px}
+  .panel-title .dot{width:11px;height:11px;border-radius:50%;background:var(--orange);flex:none}
+  .panel-title.blue .dot{background:var(--blue)}
+  .timer-display{font-size:4.6rem;font-weight:800;line-height:1.08;text-align:center;
+    font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  .timer-display.running{color:var(--blue)}
+  html[data-theme="dark"] .timer-display.running{color:#7db8e6}
+  .progress{height:10px;border-radius:99px;background:var(--chip);overflow:hidden;margin:4px 0 14px}
+  .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--orange),#ffb340);border-radius:99px;transition:width .25s linear}
+  .presets{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:14px}
+  .preset{border:1.5px solid var(--line);background:var(--card);border-radius:999px;
+    padding:7px 16px;font-weight:800;font-size:1rem}
+  .preset:active,.preset.sel{background:var(--orange);border-color:var(--orange);color:#fff}
+  .custom{display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:14px;color:var(--sub);font-weight:700}
+  .custom input{width:66px;padding:8px 6px;border:1.5px solid var(--line);border-radius:12px;
+    background:var(--card);text-align:center;font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .t-controls{display:flex;gap:10px}
+  .t-controls button{flex:1;border:0;border-radius:14px;padding:13px 6px;font-size:1.1rem;font-weight:800}
+  .btn-start{background:var(--blue);color:#fff}
+  .btn-pause{background:var(--chip);color:var(--ink)}
+  .btn-reset{background:transparent;color:var(--sub);border:1.5px solid var(--line)!important}
+  .t-controls button:disabled{opacity:.38;cursor:default}
+  .t-controls button:active:not(:disabled){transform:scale(.97)}
 
-        .date-display {
-            font-size: 1.5rem;
-            opacity: 0.8;
-        }
+  .hourly{padding:16px 20px;display:flex;flex-direction:column}
+  .hours{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px;flex:1;align-content:center}
+  .hour{text-align:center}
+  .hour .h{font-size:.88rem;font-weight:800;color:var(--sub)}
+  .hour .ic{width:40px;height:40px;margin:4px auto}
+  .hour .ic svg{width:100%;height:100%}
+  .hour .t{font-size:1.12rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .hour .p{font-size:.76rem;font-weight:700;color:var(--blue);min-height:1em}
+  html[data-theme="dark"] .hour .p{color:#7db8e6}
+  .sunline{display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .sunline .meta-chip{font-size:.95rem;padding:6px 14px}
 
-        .weather-icon {
-            font-size: 3rem;
-        }
-        .weekly-forecast-item {
-            text-align: center;
-            padding: 8px;
-            background: rgba(255,255,255,0.1);
-            border-radius: 8px;
-        }
+  /* ---------- finish overlay / toast ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(10,14,20,.55);display:none;place-items:center;z-index:50;padding:20px}
+  .overlay.show{display:grid}
+  .overlay .box{background:var(--card);border-radius:26px;padding:38px 44px;text-align:center;box-shadow:var(--shadow);max-width:92vw}
+  .overlay .big{font-size:2.6rem;font-weight:800;margin:6px 0 4px}
+  .overlay .of{color:var(--sub);font-weight:700;margin-bottom:22px}
+  .overlay button{background:var(--orange);color:#fff;border:0;border-radius:16px;
+    padding:15px 46px;font-size:1.25rem;font-weight:800}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+  .overlay.show .box{animation:pulse 1s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){.overlay.show .box{animation:none}*{transition:none!important}}
+  .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);background:#22262b;color:#fff;font-weight:700;
+    padding:11px 22px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:92vw;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
 
-        .calendar-container {
-            height: 1000px;
-            overflow-y: auto;
-        }
+  /* ---------- 5:4 display (1280x1024): one screen, no scroll ---------- */
+  @media (min-width:1024px) and (min-height:700px){
+    body{height:100dvh;overflow:hidden}
+    .app{height:100dvh;grid-template-rows:auto 1fr}
+    .clock{font-size:clamp(7rem,15.5vh,10.2rem)}
+    .w-icon{width:11vh;height:11vh;max-width:96px;max-height:96px}
+    .w-temp{font-size:clamp(3.2rem,7.5vh,4.4rem)}
+    .timer-display{font-size:clamp(3.4rem,7.6vh,4.6rem)}
+    .cal-body{min-height:0}
+  }
+  /* ---------- narrow / phone: stack ---------- */
+  @media (max-width:1023px){
+    :root{--cal-scale:1.3}
+    .app{padding:14px;gap:14px}
+    .head{grid-template-columns:1fr}
+    .clockbox{padding-top:34px}
+    .clock{font-size:clamp(4.6rem,19vw,7rem)}
+    .main{grid-template-columns:1fr}
+    .cal-body{height:560px;flex:none}
+    .cal-head{padding:12px 16px;gap:10px}
+    .cal-head .bell{width:40px;height:40px;border-radius:12px}
+    .cal-head h1{font-size:1.45rem}
+    .cal-head .sub{font-size:.82rem}
+    .cal-head .today-badge{font-size:1rem;padding:6px 13px}
+    .w-meta{display:none}
+    .w-temp{font-size:3.4rem}
+    .w-icon{width:76px;height:76px}
+    .timer-display{font-size:3.6rem}
+    .hours{grid-template-columns:repeat(3,1fr);row-gap:16px}
+  }
 
-        .timer-display {
-            font-size: 2.5rem;
-            margin-bottom: 20px;
-        }
-
-        .timer-controls button {
-            margin: 0 5px;
-            padding: 10px 20px;
-            border-radius: 20px;
-            font-weight: bold;
-        }
-
-        .mode-toggle {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            z-index: 100;
-        }
-
-        .tab-button {
-            padding: 10px 20px;
-            border-radius: 20px 20px 0 0;
-            margin-right: 5px;
-            font-weight: bold;
-        }
-
-        .tab-button.active {
-            background-color: var(--primary-color);
-            color: white;
-        }
-
-        .tab-content {
-            display: none;
-        }
-
-        .tab-content.active {
-            display: block;
-        }
-
-        @media (max-width: 768px) {
-            .time-display {
-                font-size: 3rem;
-            }
-            
-            .grid-container {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
+  /* ---------- widget (home screen / watch): clock + Miyazaki weather ---------- */
+  .widget{display:none}
+  html[data-hatch-view="widget"] body{height:100dvh;overflow:hidden;padding:0}
+  html[data-hatch-view="widget"] .app,
+  html[data-hatch-view="widget"] .overlay,
+  html[data-hatch-view="widget"] .toast{display:none}
+  html[data-hatch-view="widget"] .widget{
+    display:flex;flex-direction:column;justify-content:center;height:100dvh;
+    padding:16px 24px 12px;color:var(--ink)}
+  .wg-time{font-size:38px;line-height:42px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .wg-date{font-size:13px;line-height:18px;font-weight:700;color:var(--sub);white-space:nowrap}
+  .wg-date .dow{color:var(--orange-deep)}
+  .wg-weather{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;font-weight:800;white-space:nowrap}
+  .wg-weather .ic{width:30px;height:30px;flex:none}
+  .wg-weather .ic svg{width:100%;height:100%}
+  .wg-weather .place{color:var(--sub);font-size:13px}
+  .wg-week{display:none}
+  html[data-hatch-size="medium"] .wg-time{font-size:48px;line-height:52px}
+  html[data-hatch-size="medium"] .wg-date{font-size:14px}
+  html[data-hatch-size="large"] .wg-time{font-size:64px;line-height:68px}
+  html[data-hatch-size="large"] .wg-date{font-size:17px;line-height:24px}
+  html[data-hatch-size="large"] .wg-weather{font-size:20px;margin-top:16px}
+  html[data-hatch-size="large"] .wg-weather .ic{width:42px;height:42px}
+  html[data-hatch-size="large"] .wg-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;
+    margin-top:20px;padding-top:14px;border-top:1px solid var(--line);text-align:center}
+  .wg-week .dow{font-size:12px;font-weight:800;color:var(--sub)}
+  .wg-week .ic{width:26px;height:26px;margin:2px auto}
+  .wg-week .ic svg{width:100%;height:100%}
+  .wg-week .t{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+  html[data-hatch-size="watch"] .widget,
+  html[data-hatch-size="watch_round"] .widget{align-items:center;text-align:center;padding:16px 18px 12px}
+  html[data-hatch-size="watch"] .wg-time,
+  html[data-hatch-size="watch_round"] .wg-time{font-size:36px;line-height:40px}
+</style>
 </head>
-<body class="min-h-screen p-0">
-    <div class="mode-toggle ml-4 mt-4">
-        <button id="modeToggle" class="bg-blue-500 text-white p-2 rounded-full">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-            </svg>
+<body>
+<div class="app">
+
+  <header class="head">
+    <section class="clockbox" aria-label="時計">
+      <div class="controls">
+        <button class="iconbtn" id="wakeBtn" aria-pressed="false" title="画面を消さない（常時表示）" aria-label="画面を消さない">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 21h6M12 17v4"/></svg>
         </button>
+        <button class="iconbtn" id="fsBtn" title="全画面表示" aria-label="全画面表示">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+        <button class="iconbtn" id="themeBtn" title="ダークモード切替" aria-label="ダークモード切替">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 15.4A9 9 0 1 1 8.6 3.6a7 7 0 0 0 11.8 11.8z"/></svg>
+        </button>
+      </div>
+      <div class="greeting" id="greeting">こんにちは</div>
+      <div class="clock"><span id="clockMain">--:--</span><span class="sec" id="clockSec">--</span></div>
+      <div class="dateline" id="dateline">----年--月--日</div>
+    </section>
+
+    <section class="card weather" aria-label="宮崎市の天気">
+      <div class="w-now">
+        <div class="w-icon" id="wIcon"></div>
+        <div>
+          <div class="w-temp"><span id="wTemp">--</span><small>℃</small></div>
+          <div class="w-desc" id="wDesc">読み込み中…</div>
+          <div class="w-place"><b>宮崎市</b> の天気</div>
+        </div>
+        <div class="w-meta" id="wMeta"></div>
+      </div>
+      <div class="week" id="week"></div>
+      <div class="w-note"><span id="wUpdated"></span><button id="wRetry" type="button">更新</button></div>
+    </section>
+  </header>
+
+  <div class="main">
+    <section class="card calendar" aria-label="今日の予定">
+      <div class="cal-head">
+        <div class="bell" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>
+        </div>
+        <div>
+          <h1>今日の予定</h1>
+          <div class="sub">今日から順に表示しています</div>
+        </div>
+        <div class="today-badge" id="todayBadge">--/--</div>
+      </div>
+      <div class="cal-body">
+        <iframe id="gcal" title="Googleカレンダー（アジェンダ表示）" scrolling="yes"
+          src="https://calendar.google.com/calendar/embed?src=aa12ar15ksg%40gmail.com&amp;ctz=Asia%2FTokyo&amp;mode=AGENDA&amp;showTitle=0&amp;showNav=0&amp;showDate=0&amp;showPrint=0&amp;showTabs=0&amp;showCalendars=0&amp;showTz=0&amp;color=%23146eb4"></iframe>
+      </div>
+    </section>
+
+    <div class="side">
+      <section class="card timer" aria-label="タイマー">
+        <h2 class="panel-title"><span class="dot"></span>タイマー</h2>
+        <div class="timer-display" id="timerDisplay">00:00</div>
+        <div class="progress"><i id="timerBar"></i></div>
+        <div class="presets" id="presets"></div>
+        <div class="custom">
+          <input id="inH" type="number" min="0" max="23" inputmode="numeric" placeholder="0" aria-label="時間"><span>時間</span>
+          <input id="inM" type="number" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="分"><span>分</span>
+          <input id="inS" type="number" min="0" max="59" inputmode="numeric" placeholder="0" aria-label="秒"><span>秒</span>
+        </div>
+        <div class="t-controls">
+          <button class="btn-start" id="btnStart" type="button">開始</button>
+          <button class="btn-pause" id="btnPause" type="button" disabled>一時停止</button>
+          <button class="btn-reset" id="btnReset" type="button" disabled>リセット</button>
+        </div>
+      </section>
+
+      <section class="card hourly" aria-label="このあとの天気">
+        <h2 class="panel-title blue"><span class="dot"></span>このあとの天気</h2>
+        <div class="hours" id="hours"></div>
+        <div class="sunline" id="sunline"></div>
+      </section>
     </div>
+  </div>
+</div>
 
-    <div class="container mx-auto">
-        <div class="flex justify-between items-start px-4">
-            <div class="flex-1">
-                <div class="time-display" id="timeDisplay"></div>
-                <div class="date-display mb-4" id="dateDisplay"></div>
-            </div>
-            <div class="card w-80 text-center">
-                <div class="weather-icon mb-4 flex justify-center">
-                    <div id="weatherIcon"></div>
-                    <div id="weatherTemp" class="text-2xl ml-2"></div>
-                </div>
-                <div id="weatherDesc" class="text-xl mb-4"></div>
-                <div id="weatherLocation" class="font-bold mb-4"></div>
-                <div id="weeklyForecast" class="grid grid-cols-7 gap-2">
-                    <!-- Weekly forecast items will be added here -->
-                </div>
-            </div>
-        </div>
+<section class="widget" aria-label="時計と宮崎市の天気">
+  <div class="wg-time" id="wgTime">--:--</div>
+  <div class="wg-date" id="wgDate">----</div>
+  <div class="wg-weather">
+    <span class="ic" id="wgIcon"></span>
+    <span id="wgTemp">--℃</span>
+    <span id="wgDesc"></span>
+    <span class="place">宮崎市</span>
+  </div>
+  <div class="wg-week" id="wgWeek"></div>
+</section>
 
-        <div class="flex px-4">
-            <button class="tab-button active" data-tab="calendar">カレンダー</button>
-            <!--
-            <button class="tab-button" data-tab="timer">タイマー</button>
-            <button class="tab-button" data-tab="alarm">アラーム</button>
-            <button class="tab-button" data-tab="messages">メッセージ</button>
-        -->
-        </div>
-        <!--カレンダーの設定はここだよ 156行目のとこに自分のカレンダーのIDをいれる､あとカレンダー公開しないと予定行事されないからねー-->
-        <div class="tab-content active" id="calendarTab">
-            <div class="card calendar-container mx-0 rounded-none">
-                <iframe id="googleCalendar" src="https://calendar.google.com/calendar/u/0/embed?src=aa12ar15ksg@gmail.com&ctz=Asia/Tokyo" style="border: 0" width="100%" height="1000" frameborder="0" scrolling="no"></iframe>
-            </div>
-        </div>
+<div class="overlay" id="overlay" role="alertdialog" aria-label="タイマー終了">
+  <div class="box">
+    <div class="big">⏰ タイマー終了</div>
+    <div class="of" id="overlayOf"></div>
+    <button id="overlayStop" type="button">止める</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
 
-        <div class="tab-content" id="timerTab">
-            <div class="card text-center mx-4">
-                <div class="timer-display" id="timerDisplay">00:00:00</div>
-                <div class="timer-controls flex justify-center">
-                    <button id="timerStart" class="bg-green-500 text-white">開始</button>
-                    <button id="timerPause" class="bg-yellow-500 text-white">一時停止</button>
-                    <button id="timerReset" class="bg-red-500 text-white">リセット</button>
-                </div>
-                <div class="mt-4">
-                    <label for="timerHours">時間:</label>
-                    <input type="number" id="timerHours" min="0" max="23" class="w-16 p-1 border rounded">
-                    <label for="timerMinutes">分:</label>
-                    <input type="number" id="timerMinutes" min="0" max="59" class="w-16 p-1 border rounded">
-                    <label for="timerSeconds">秒:</label>
-                    <input type="number" id="timerSeconds" min="0" max="59" class="w-16 p-1 border rounded">
-                </div>
-            </div>
-        </div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+if (document.documentElement.dataset.hatchView === "widget"){
+  const f = $("gcal"); if (f) f.remove();   /* widget shows clock + weather only */
+}
+const DOW = ["日","月","火","水","木","金","土"];
+const pad = n => String(n).padStart(2,"0");
 
-        <div class="tab-content" id="alarmTab">
-            <div class="card">
-                <h2 class="text-xl font-bold mb-4">アラーム設定</h2>
-                <div class="mb-4">
-                    <label for="alarmTime">アラーム時間:</label>
-                    <input type="time" id="alarmTime" class="p-1 border rounded">
-                    <button id="setAlarm" class="bg-blue-500 text-white p-2 rounded ml-2">設定</button>
-                </div>
-                <div id="alarmList" class="space-y-2"></div>
-            </div>
-        </div>
-    </div>
+/* ================= theme ================= */
+const mq = matchMedia("(prefers-color-scheme: dark)");
+let manualTheme = null;
+function applyTheme(){
+  document.documentElement.dataset.theme = manualTheme || (mq.matches ? "dark" : "light");
+}
+mq.addEventListener("change", applyTheme);
+$("themeBtn").addEventListener("click", () => {
+  manualTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme();
+});
+applyTheme();
 
-    <script>
-        // 30分ごとにページを自動更新
-        setInterval(() => {
-            location.reload();
-        }, 1800000); // 30分 = 30 * 60 * 1000 ms
+/* ================= toast ================= */
+let toastTimer;
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+}
 
-        // モード切り替え
-        const modeToggle = document.getElementById('modeToggle');
-        modeToggle.addEventListener('click', () => {
-            document.body.classList.toggle('dark-mode');
-        });
+/* ================= fullscreen / wake lock ================= */
+$("fsBtn").addEventListener("click", async () => {
+  try{
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  }catch(e){ toast("全画面表示はこの画面では使えませんでした"); }
+});
+let wakeLock = null;
+$("wakeBtn").addEventListener("click", async () => {
+  try{
+    if (wakeLock){ await wakeLock.release(); wakeLock = null; }
+    else{
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; $("wakeBtn").setAttribute("aria-pressed","false"); });
+      toast("画面を消さないようにしました");
+    }
+    $("wakeBtn").setAttribute("aria-pressed", wakeLock ? "true" : "false");
+  }catch(e){ toast("常時表示はこの画面では使えませんでした"); }
+});
 
-        // 時間表示
-        function updateTime() {
-            const now = new Date();
-            const timeDisplay = document.getElementById('timeDisplay');
-            const dateDisplay = document.getElementById('dateDisplay');
-            
-            const hours = now.getHours().toString().padStart(2, '0');
-            const minutes = now.getMinutes().toString().padStart(2, '0');
-            
-            timeDisplay.textContent = `${hours}:${minutes}`;
-            
-            const days = ['日', '月', '火', '水', '木', '金', '土'];
-            const day = days[now.getDay()];
-            dateDisplay.textContent = `${now.getFullYear()}年 ${now.getMonth() + 1}月 ${now.getDate()}日 (${day})`;
-        }
-        
-        setInterval(updateTime, 1000);
-        updateTime();
+/* ================= clock ================= */
+function tickClock(){
+  const now = new Date();
+  $("clockMain").textContent = pad(now.getHours()) + ":" + pad(now.getMinutes());
+  $("clockSec").textContent = pad(now.getSeconds());
+  $("dateline").innerHTML =
+    now.getFullYear() + "年 " + (now.getMonth()+1) + "月 " + now.getDate() +
+    '日 <span class="dow">(' + DOW[now.getDay()] + "曜日)</span>";
+  $("todayBadge").textContent = (now.getMonth()+1) + "/" + now.getDate() + " (" + DOW[now.getDay()] + ")";
+  $("wgTime").textContent = pad(now.getHours()) + ":" + pad(now.getMinutes());
+  $("wgDate").innerHTML = (now.getMonth()+1) + "月" + now.getDate() +
+    '日 <span class="dow">(' + DOW[now.getDay()] + ")</span>";
+  const h = now.getHours();
+  $("greeting").textContent =
+    h < 5 ? "こんばんは" : h < 11 ? "おはようございます" :
+    h < 17 ? "こんにちは" : "こんばんは";
+}
+tickClock();
+setInterval(tickClock, 250);
 
-        // タブ切り替え
-        const tabButtons = document.querySelectorAll('.tab-button');
-        const tabContents = document.querySelectorAll('.tab-content');
-        
-        tabButtons.forEach(button => {
-            button.addEventListener('click', () => {
-                const tabId = button.getAttribute('data-tab');
-                
-                tabButtons.forEach(btn => btn.classList.remove('active'));
-                tabContents.forEach(content => content.classList.remove('active'));
-                
-                button.classList.add('active');
-                document.getElementById(`${tabId}Tab`).classList.add('active');
-            });
-        });
+/* ================= weather icons (inline SVG) ================= */
+function icon(cat, night){
+  const sun = '<circle cx="32" cy="32" r="13" fill="#ffb340"/><g stroke="#ff9900" stroke-width="4" stroke-linecap="round">' +
+    [0,45,90,135,180,225,270,315].map(a=>{
+      const r=a*Math.PI/180;
+      return '<line x1="'+(32+19*Math.cos(r)).toFixed(1)+'" y1="'+(32+19*Math.sin(r)).toFixed(1)+
+             '" x2="'+(32+25*Math.cos(r)).toFixed(1)+'" y2="'+(32+25*Math.sin(r)).toFixed(1)+'"/>';
+    }).join("") + "</g>";
+  const moon = '<path d="M42 12a20 20 0 1 0 10 30A16 16 0 0 1 42 12z" fill="#f4c95d"/>';
+  const cloud = (y,fill) => '<path d="M20 '+(y+16)+'a11 11 0 0 1 1-21.9A15 15 0 0 1 49 '+(y-4)+'a10 10 0 0 1-2 20z" fill="'+fill+'"/>';
+  const drops = '<g stroke="#146eb4" stroke-width="4" stroke-linecap="round"><line x1="24" y1="50" x2="21" y2="58"/><line x1="34" y1="50" x2="31" y2="58"/><line x1="44" y1="50" x2="41" y2="58"/></g>';
+  const flakes = '<g fill="#7db8e6"><circle cx="24" cy="54" r="3"/><circle cx="34" cy="58" r="3"/><circle cx="44" cy="54" r="3"/></g>';
+  let inner = "";
+  switch(cat){
+    case "clear":  inner = night ? moon : sun; break;
+    case "fair":   inner = (night ? moon : sun) + cloud(34,"#c9d6e2"); break;
+    case "partly": inner = '<g transform="translate(-8,-10) scale(.82)">' + (night?moon:sun) + "</g>" + cloud(36,"#aebfd0"); break;
+    case "cloudy": inner = cloud(22,"#c9d6e2") + cloud(34,"#93a9bd"); break;
+    case "fog":    inner = cloud(24,"#b9c6d2") + '<g stroke="#93a9bd" stroke-width="4" stroke-linecap="round"><line x1="20" y1="52" x2="46" y2="52"/><line x1="25" y1="59" x2="41" y2="59"/></g>'; break;
+    case "rain":   inner = cloud(28,"#93a9bd") + drops; break;
+    case "snow":   inner = cloud(28,"#aebfd0") + flakes; break;
+    case "thunder":inner = cloud(26,"#7e93a8") + '<path d="M35 44l-7 11h6l-3 9 10-13h-6l4-7z" fill="#ff9900"/>'; break;
+    default:       inner = cloud(30,"#c9d6e2");
+  }
+  return '<svg viewBox="0 0 64 64" aria-hidden="true">' + inner + "</svg>";
+}
+const WMO = c =>
+  c===0?["clear","快晴"]:c===1?["fair","晴れ"]:c===2?["partly","一部曇り"]:c===3?["cloudy","曇り"]:
+  (c===45||c===48)?["fog","霧"]:
+  (c>=51&&c<=57)?["rain","霧雨"]:
+  (c>=61&&c<=67)?["rain","雨"]:
+  (c>=71&&c<=77)?["snow","雪"]:
+  (c>=80&&c<=82)?["rain","にわか雨"]:
+  (c===85||c===86)?["snow","にわか雪"]:
+  c>=95?["thunder","雷雨"]:["cloudy","不明"];
+const SYMBOL = s => {
+  s = (s||"").replace(/_(day|night|polartwilight)$/,"");
+  if (s.includes("thunder")) return ["thunder","雷雨"];
+  if (s.includes("snow")||s.includes("sleet")) return ["snow","雪"];
+  if (s.includes("rain")||s.includes("drizzle")) return ["rain", s.includes("shower")?"にわか雨":"雨"];
+  if (s==="fog") return ["fog","霧"];
+  if (s==="clearsky") return ["clear","快晴"];
+  if (s==="fair") return ["fair","晴れ"];
+  if (s==="partlycloudy") return ["partly","一部曇り"];
+  return ["cloudy","曇り"];
+};
 
-        // タイマー機能
-        let timerInterval;
-        let timerSeconds = 0;
-        const timerDisplay = document.getElementById('timerDisplay');
-        const timerStartBtn = document.getElementById('timerStart');
-        const timerPauseBtn = document.getElementById('timerPause');
-        const timerResetBtn = document.getElementById('timerReset');
-        
-        timerStartBtn.addEventListener('click', () => {
-            const hours = parseInt(document.getElementById('timerHours').value) || 0;
-            const minutes = parseInt(document.getElementById('timerMinutes').value) || 0;
-            const seconds = parseInt(document.getElementById('timerSeconds').value) || 0;
-            
-            timerSeconds = hours * 3600 + minutes * 60 + seconds;
-            
-            if (timerSeconds <= 0) return;
-            
-            clearInterval(timerInterval);
-            
-            updateTimerDisplay();
-            
-            timerInterval = setInterval(() => {
-                timerSeconds--;
-                updateTimerDisplay();
-                
-                if (timerSeconds <= 0) {
-                    clearInterval(timerInterval);
-                    alert('タイマー終了');
-                }
-            }, 1000);
-        });
-        
-        timerPauseBtn.addEventListener('click', () => {
-            clearInterval(timerInterval);
-        });
-        
-        timerResetBtn.addEventListener('click', () => {
-            clearInterval(timerInterval);
-            timerSeconds = 0;
-            updateTimerDisplay();
-        });
-        
-        function updateTimerDisplay() {
-            const hours = Math.floor(timerSeconds / 3600);
-            const minutes = Math.floor((timerSeconds % 3600) / 60);
-            const seconds = timerSeconds % 60;
-            
-            timerDisplay.textContent = 
-                `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-        }
+/* ================= weather data =================
+   Primary: Open-Meteo (as in the original). Fallback: MET Norway. */
+const LAT = 31.9111, LON = 131.4239;
+async function fetchOpenMeteo(){
+  const url = "https://api.open-meteo.com/v1/forecast?latitude="+LAT+"&longitude="+LON+
+    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m"+
+    "&hourly=temperature_2m,weather_code,precipitation_probability,is_day"+
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"+
+    "&timezone=Asia%2FTokyo&forecast_days=7";
+  const r = await fetch(url);
+  const d = await r.json();
+  if (!r.ok || d.error || !d.current) throw new Error("open-meteo");
+  const [cat,desc] = WMO(d.current.weather_code);
+  const now = new Date();
+  const hourly = [];
+  for (let i=0;i<d.hourly.time.length && hourly.length<6;i++){
+    const t = new Date(d.hourly.time[i]);
+    if (t > now){
+      const [c] = WMO(d.hourly.weather_code[i]);
+      hourly.push({time:t,temp:d.hourly.temperature_2m[i],cat:c,night:!d.hourly.is_day[i],
+                   pop:d.hourly.precipitation_probability[i]});
+    }
+  }
+  return {
+    temp:d.current.temperature_2m, feels:d.current.apparent_temperature,
+    humidity:d.current.relative_humidity_2m, wind:d.current.wind_speed_10m/3.6,
+    cat, desc, night:!d.current.is_day, hourly,
+    daily:d.daily.time.map((ds,i)=>{ const [c]=WMO(d.daily.weather_code[i]); return {
+      date:new Date(ds+"T12:00:00"), cat:c,
+      max:d.daily.temperature_2m_max[i], min:d.daily.temperature_2m_min[i],
+      pop:d.daily.precipitation_probability_max[i] };}),
+    sunrise:d.daily.sunrise[0].slice(11,16), sunset:d.daily.sunset[0].slice(11,16),
+    source:"Open-Meteo"
+  };
+}
+async function fetchMetNo(){
+  const r = await fetch("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat="+LAT+"&lon="+LON);
+  if (!r.ok) throw new Error("met.no");
+  const d = await r.json();
+  const ts = d.properties.timeseries;
+  const cur = ts[0], det = cur.data.instant.details;
+  const sym = cur.data.next_1_hours ? cur.data.next_1_hours.summary.symbol_code : "";
+  const [cat,desc] = SYMBOL(sym);
+  const hourly = ts.slice(1,7).map(e=>{
+    const s = e.data.next_1_hours ? e.data.next_1_hours.summary.symbol_code : "";
+    const [c] = SYMBOL(s);
+    return {time:new Date(e.time), temp:e.data.instant.details.air_temperature,
+            cat:c, night:s.endsWith("_night"), pop:null};
+  });
+  const byDay = {};
+  ts.forEach(e=>{
+    const t = new Date(e.time);
+    const key = t.toLocaleDateString("sv-SE",{timeZone:"Asia/Tokyo"});
+    const hourJst = +t.toLocaleString("en-GB",{timeZone:"Asia/Tokyo",hour:"2-digit",hour12:false});
+    const temp = e.data.instant.details.air_temperature;
+    const s = e.data.next_6_hours ? e.data.next_6_hours.summary.symbol_code
+            : e.data.next_1_hours ? e.data.next_1_hours.summary.symbol_code : "";
+    byDay[key] = byDay[key] || {date:new Date(key+"T12:00:00"),max:-99,min:99,cat:"cloudy",midDist:99};
+    const day = byDay[key];
+    day.max = Math.max(day.max,temp); day.min = Math.min(day.min,temp);
+    if (Math.abs(hourJst-12) < day.midDist){ day.midDist = Math.abs(hourJst-12); day.cat = SYMBOL(s)[0]; }
+  });
+  return {
+    temp:det.air_temperature, feels:null, humidity:Math.round(det.relative_humidity),
+    wind:det.wind_speed, cat, desc, night:sym.endsWith("_night"), hourly,
+    daily:Object.values(byDay).slice(0,7).map(x=>({date:x.date,cat:x.cat,max:x.max,min:x.min,pop:null})),
+    sunrise:null, sunset:null, source:"MET Norway"
+  };
+}
+function renderWeather(w){
+  $("wIcon").innerHTML = icon(w.cat, w.night);
+  $("wTemp").textContent = Math.round(w.temp);
+  $("wDesc").textContent = w.desc;
+  const chips = [];
+  if (w.feels != null) chips.push('体感 <b>'+Math.round(w.feels)+'℃</b>');
+  if (w.humidity != null) chips.push('湿度 <b>'+Math.round(w.humidity)+'%</b>');
+  if (w.wind != null) chips.push('風 <b>'+w.wind.toFixed(1)+' m/s</b>');
+  $("wMeta").innerHTML = chips.map(c=>'<span class="meta-chip">'+c+"</span>").join("");
+  const todayStr = new Date().toDateString();
+  $("week").innerHTML = w.daily.map(d=>
+    '<div class="day'+(d.date.toDateString()===todayStr?" today":"")+'">'+
+    '<div class="dow">'+(d.date.toDateString()===todayStr?"今日":DOW[d.date.getDay()])+"</div>"+
+    '<div class="ic">'+icon(d.cat,false)+"</div>"+
+    '<div class="temps">'+Math.round(d.max)+'° <span class="lo">'+Math.round(d.min)+"°</span></div>"+
+    '<div class="pop">'+(d.pop!=null ? "☂ "+d.pop+"%" : "")+"</div></div>"
+  ).join("");
+  $("hours").innerHTML = w.hourly.map(h=>
+    '<div class="hour"><div class="h">'+h.time.getHours()+"時</div>"+
+    '<div class="ic">'+icon(h.cat,h.night)+"</div>"+
+    '<div class="t">'+Math.round(h.temp)+"°</div>"+
+    '<div class="p">'+(h.pop!=null ? "☂ "+h.pop+"%" : "")+"</div></div>"
+  ).join("");
+  $("sunline").innerHTML =
+    (w.sunrise ? '<span class="meta-chip">日の出 <b>'+w.sunrise+"</b></span>" : "") +
+    (w.sunset  ? '<span class="meta-chip">日の入り <b>'+w.sunset+"</b></span>" : "") +
+    '<span class="meta-chip">宮崎市 · '+w.source+"</span>";
+  const now = new Date();
+  $("wUpdated").textContent = pad(now.getHours())+":"+pad(now.getMinutes())+" 更新";
+  $("wgIcon").innerHTML = icon(w.cat, w.night);
+  $("wgTemp").textContent = Math.round(w.temp) + "℃";
+  $("wgDesc").textContent = w.desc;
+  $("wgWeek").innerHTML = w.daily.map(d =>
+    '<div><div class="dow">'+DOW[d.date.getDay()]+'</div><div class="ic">'+icon(d.cat,false)+
+    '</div><div class="t">'+Math.round(d.max)+"°</div></div>").join("");
+}
+async function loadWeather(){
+  try{ renderWeather(await fetchOpenMeteo()); }
+  catch(e1){
+    try{ renderWeather(await fetchMetNo()); }
+    catch(e2){
+      $("wDesc").textContent = "天気を取得できませんでした";
+      $("wUpdated").textContent = "ネットワークを確認してください";
+    }
+  }
+}
+loadWeather();
+setInterval(loadWeather, 30*60*1000);   /* refresh weather only; no page reload */
+$("wRetry").addEventListener("click", loadWeather);
 
-        // アラーム機能
-        const alarmTimeInput = document.getElementById('alarmTime');
-        const setAlarmBtn = document.getElementById('setAlarm');
-        const alarmList = document.getElementById('alarmList');
-        
-        setAlarmBtn.addEventListener('click', () => {
-            const alarmTime = alarmTimeInput.value;
-            
-            if (!alarmTime) return;
-            
-            const alarmItem = document.createElement('div');
-            alarmItem.className = 'flex justify-between items-center p-2 border rounded';
-            
-            alarmItem.innerHTML = `
-                <span>${alarmTime}</span>
-                <button class="delete-alarm bg-red-500 text-white p-1 rounded text-xs">削除</button>
-            `;
-            
-            alarmList.appendChild(alarmItem);
-            
-            const deleteBtn = alarmItem.querySelector('.delete-alarm');
-            deleteBtn.addEventListener('click', () => {
-                alarmItem.remove();
-            });
-            
-            alarmTimeInput.value = '';
-        });
+/* Calendar: refresh on the hour (as in the original) */
+(function(){
+  const ms = (60 - new Date().getMinutes())*60000 - new Date().getSeconds()*1000;
+  setTimeout(function refresh(){
+    const f = $("gcal"); if (f) f.src = f.src;
+    setTimeout(refresh, 3600000);
+  }, Math.max(ms, 1000));
+})();
 
-        // 天気データ取得（宮崎県宮崎市、週間予報）
-        const weatherCodeMap = {
-            0: '☀️', // Clear sky
-            1: '🌤️', // Mainly clear
-            2: '⛅', // Partly cloudy
-            3: '☁️', // Overcast
-            45: '🌫️', // Fog
-            48: '🌫️', // Depositing rime fog
-            51: '🌧️', // Drizzle: Light
-            53: '🌧️', // Drizzle: Moderate
-            55: '🌧️', // Drizzle: Dense intensity
-            56: '🌨️', // Freezing Drizzle: Light
-            57: '🌨️', // Freezing Drizzle: Dense intensity
-            61: '🌧️', // Rain: Slight
-            63: '🌧️', // Rain: Moderate
-            65: '🌧️', // Rain: Heavy intensity
-            66: '🌨️', // Freezing Rain: Light
-            67: '🌨️', // Freezing Rain: Heavy intensity
-            71: '❄️', // Snow fall: Slight
-            73: '❄️', // Snow fall: Moderate
-            75: '❄️', // Snow fall: Heavy intensity
-            77: '🌨️', // Snow grains
-            80: '⛈️', // Rain showers: Slight
-            81: '⛈️', // Rain showers: Moderate
-            82: '⛈️', // Rain showers: Violent
-            85: '🌨️', // Snow showers: Slight
-            86: '🌨️', // Snow showers: Heavy
-            95: '⚡', // Thunderstorm: Slight or moderate
-            96: '⚡', // Thunderstorm with slight hail
-            99: '⚡'  // Thunderstorm with heavy hail
-        };
+/* ================= timer ================= */
+const PRESETS = [1,3,5,10,15,30];
+let totalSec = 0, remainSec = 0, endAt = 0, timerId = null, running = false, label = "";
 
-        function getWeatherIcon(weathercode) {
-            return weatherCodeMap[weathercode] || '❓'; // Default to question mark for unknown codes
-        }
+$("presets").innerHTML = PRESETS.map(m =>
+  '<button type="button" class="preset" data-min="'+m+'">'+m+"分</button>").join("");
+document.querySelectorAll(".preset").forEach(b => b.addEventListener("click", () => {
+  setTimer(+b.dataset.min*60, b.dataset.min+"分");
+  document.querySelectorAll(".preset").forEach(x=>x.classList.toggle("sel", x===b));
+}));
 
-        fetch('https://api.open-meteo.com/v1/forecast?latitude=31.9111&longitude=131.4239&current_weather=true&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=Asia%2FTokyo')
-            .then(response => response.json())
-            .then(data => {
-                // 現在の天気
-                document.getElementById('weatherTemp').textContent = `${data.current_weather.temperature}℃`;
-                document.getElementById('weatherIcon').textContent = getWeatherIcon(data.current_weather.weathercode);
-                document.getElementById('weatherDesc').textContent = getWeatherDescription(data.current_weather.weathercode);
-                document.getElementById('weatherLocation').textContent = '宮崎市';
+function fmt(s){
+  s = Math.max(0, Math.ceil(s));
+  const h = Math.floor(s/3600), m = Math.floor(s%3600/60), sec = s%60;
+  return h > 0 ? h+":"+pad(m)+":"+pad(sec) : pad(m)+":"+pad(sec);
+}
+function drawTimer(){
+  $("timerDisplay").textContent = fmt(remainSec);
+  $("timerDisplay").classList.toggle("running", running);
+  $("timerBar").style.width = totalSec ? ((1 - remainSec/totalSec)*100)+"%" : "0";
+  $("btnStart").textContent = running ? "実行中…" : (remainSec>0 && remainSec<totalSec ? "再開" : "開始");
+  $("btnStart").disabled = running;
+  $("btnPause").disabled = !running;
+  $("btnReset").disabled = !(running || remainSec>0);
+}
+function setTimer(sec, lbl){
+  stopTick(); running = false;
+  totalSec = remainSec = sec; label = lbl || fmt(sec);
+  drawTimer();
+}
+function stopTick(){ if (timerId) clearInterval(timerId); timerId = null; }
+function startTimer(){
+  if (remainSec <= 0){
+    const sec = (+$("inH").value||0)*3600 + (+$("inM").value||0)*60 + (+$("inS").value||0);
+    if (sec <= 0){ toast("時間を選んでください"); return; }
+    totalSec = remainSec = sec; label = fmt(sec);
+    document.querySelectorAll(".preset").forEach(x=>x.classList.remove("sel"));
+  }
+  ensureAudio();
+  running = true;
+  endAt = Date.now() + remainSec*1000;
+  stopTick();
+  timerId = setInterval(() => {
+    remainSec = (endAt - Date.now())/1000;
+    if (remainSec <= 0){ remainSec = 0; finishTimer(); }
+    drawTimer();
+  }, 200);
+  drawTimer();
+}
+$("btnStart").addEventListener("click", startTimer);
+$("btnPause").addEventListener("click", () => {
+  remainSec = Math.max(0,(endAt - Date.now())/1000);
+  running = false; stopTick(); drawTimer();
+});
+$("btnReset").addEventListener("click", () => {
+  running = false; stopTick(); totalSec = remainSec = 0;
+  document.querySelectorAll(".preset").forEach(x=>x.classList.remove("sel"));
+  drawTimer();
+});
+drawTimer();
 
-                // 週間予報
-                const weeklyForecastDiv = document.getElementById('weeklyForecast');
-                weeklyForecastDiv.innerHTML = ''; // Clear previous content
-
-                const daysOfWeek = ['日', '月', '火', '水', '木', '金', '土'];
-                data.daily.time.forEach((dateString, index) => {
-                    const date = new Date(dateString);
-                    const dayName = daysOfWeek[date.getDay()];
-                    const maxTemp = data.daily.temperature_2m_max[index];
-                    const minTemp = data.daily.temperature_2m_min[index];
-                    const weathercode = data.daily.weathercode[index];
-
-                    const forecastItem = document.createElement('div');
-                    forecastItem.className = 'weekly-forecast-item';
-                    forecastItem.innerHTML = `
-                        <div class="text-sm">${dayName}</div>
-                        <div class="text-xl">${getWeatherIcon(weathercode)}</div>
-                        <div class="text-xs">${Math.round(maxTemp)}° / ${Math.round(minTemp)}°</div>
-                    `;
-                    weeklyForecastDiv.appendChild(forecastItem);
-                });
-            })
-            .catch(err => {
-                console.error('天気情報の取得に失敗しました:', err);
-                document.getElementById('weatherTemp').textContent = 'N/A';
-                document.getElementById('weatherIcon').textContent = '❓';
-                document.getElementById('weatherDesc').textContent = '取得失敗';
-                document.getElementById('weatherLocation').textContent = '宮崎市';
-            });
-
-        // Weather code to description mapping (simplified)
-        function getWeatherDescription(weathercode) {
-            switch (weathercode) {
-                case 0: return '快晴';
-                case 1: return '晴れ';
-                case 2: return '一部曇り';
-                case 3: return '曇り';
-                case 45:
-                case 48: return '霧';
-                case 51:
-                case 53:
-                case 55: return '霧雨';
-                case 56:
-                case 57: return '着氷性の霧雨';
-                case 61:
-                case 63:
-                case 65: return '雨';
-                case 66:
-                case 67: return '着氷性の雨';
-                case 71:
-                case 73:
-                case 75: return '雪';
-                case 77: return '雪の粒';
-                case 80:
-                case 81:
-                case 82: return 'にわか雨';
-                case 85:
-                case 86: return 'にわか雪';
-                case 95:
-                case 96:
-                case 99: return '雷雨';
-                default: return '不明';
-            }
-        }
-
-        // Googleカレンダー埋め込み
-        function refreshCalendar() {
-            const calendar = document.getElementById('googleCalendar');
-            calendar.src = calendar.src;
-        }
-        
-        // 毎正時にカレンダーをリフレッシュ
-        setTimeout(() => {
-            refreshCalendar();
-            setInterval(refreshCalendar, 3600000); // 1時間ごと
-        }, (60 - new Date().getMinutes()) * 60000);
-    </script>
+/* chime (WebAudio) */
+let audioCtx = null, chimeId = null;
+function ensureAudio(){
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  }catch(e){}
+}
+function chimeOnce(){
+  if (!audioCtx) return;
+  [880, 1174.7, 1568].forEach((f,i)=>{
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = f;
+    const t = audioCtx.currentTime + i*0.22;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t+0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+0.9);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t); o.stop(t+1);
+  });
+}
+function finishTimer(){
+  running = false; stopTick(); drawTimer();
+  $("overlayOf").textContent = label + " のタイマーが終わりました";
+  $("overlay").classList.add("show");
+  ensureAudio(); chimeOnce();
+  chimeId = setInterval(chimeOnce, 2400);
+  if (navigator.vibrate) navigator.vibrate([200,100,200]);
+}
+$("overlayStop").addEventListener("click", () => {
+  $("overlay").classList.remove("show");
+  if (chimeId) clearInterval(chimeId);
+  totalSec = remainSec = 0; drawTimer();
+});
+</script>
 </body>
 </html>
